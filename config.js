@@ -12,7 +12,7 @@
 */
 
 window.CONFIG = {
-  ENDPOINT: "",                      // ← paste your Apps Script Web app URL here
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbyrWcC5k5DbyC4yBEmsc4DtD4Aw1LUIH5jEq1BU_qvdaordEIE0AQI4xqQwQtWYCaUC/exec",
   SHEET_URL: "https://docs.google.com/spreadsheets/d/1I9hr5Og0-AdXYp-KqYDfhVzbcwtgOYRxc0IjoXVLPuY/edit",
   LINKEDIN: "https://www.linkedin.com/in/divya-sharma-6850aa22b/"
 };
