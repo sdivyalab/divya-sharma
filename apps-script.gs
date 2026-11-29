@@ -32,6 +32,7 @@
 
 var SHEET_ID = '1I9hr5Og0-AdXYp-KqYDfhVzbcwtgOYRxc0IjoXVLPuY';
 var HEADERS = ['Timestamp', 'Name', 'Email', 'Service', 'Estimate', 'Budget', 'Message', 'Source'];
+var FEEDBACK_HEADERS = ['Timestamp', 'Name', 'Email', 'Rating', 'Message', 'Source'];
 
 // ---- Email settings (edit these if you like; keep them ASCII-only) ----
 var FROM_NAME   = 'Divya Sharma';                       // Shows as the sender's name.
@@ -74,6 +75,11 @@ function doPost(e) {
       data = (e && e.parameter) || {};
     }
 
+    // Route review feedback (from review.html) to its own handler + sheet.
+    if (String(data.type || '').toLowerCase() === 'feedback') {
+      return handleFeedback(ss, data);
+    }
+
     var row = {
       name:     String(data.name || '').trim(),
       email:    String(data.email || '').trim(),
@@ -111,6 +117,130 @@ function doGet() {
   return ContentService
     .createTextOutput('Divya Sharma enquiry endpoint is live.')
     .setMimeType(ContentService.MimeType.TEXT);
+}
+
+/* ---------- Review feedback (private, from review.html) ---------- */
+function handleFeedback(ss, data) {
+  var fb = {
+    name:    String(data.name || '').trim(),
+    email:   String(data.email || '').trim(),
+    rating:  parseInt(data.rating, 10) || 0,
+    message: String(data.message || '').trim(),
+    source:  String(data.source || 'Review page').trim()
+  };
+
+  var sheet = ss.getSheetByName('Feedback');
+  if (!sheet) sheet = ss.insertSheet('Feedback');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(FEEDBACK_HEADERS);
+    sheet.getRange(1, 1, 1, FEEDBACK_HEADERS.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  sheet.appendRow([new Date(), fb.name, fb.email, fb.rating, fb.message, fb.source]);
+
+  // A low rating (1-3) gets the client an instant, safe acknowledgement.
+  try { if (fb.rating > 0 && fb.rating <= 3) sendSafeReply(fb); } catch (e) { logMailError('safe-reply', e); }
+  try { alertFeedback(fb); } catch (e) { logMailError('feedback-alert', e); }
+
+  return json({ result: 'success' });
+}
+
+/* ---------- Email: safe reply to a client who left low feedback ---------- */
+/* NOTE: wording is a first draft for Divya to approve/tweak. ASCII-only. */
+function sendSafeReply(fb) {
+  if (!isValidEmail(fb.email)) return;  // No address -> nothing to send.
+  if (!reserveDailySend()) return;      // Respect the daily send cap.
+
+  var name = titleCase(fb.name) || 'there';
+  var subject = 'Thank you for your feedback - let us make this right';
+
+  var plain =
+    'Hi ' + name + ',\n\n' +
+    'Thank you for taking the time to share your honest feedback. I am sorry your ' +
+    'experience did not live up to what I aim for, and I genuinely appreciate you ' +
+    'telling me.\n\n' +
+    'Your input matters, and I would like to understand what happened and put it right. ' +
+    'I will personally reach out to you shortly - and you are always welcome to reply ' +
+    'directly to this email.\n\n' +
+    'Warmly,\n' + FROM_NAME + '\n' + BRAND;
+
+  var html =
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;max-width:560px;margin:0 auto;' +
+    'color:#2b2b33;line-height:1.6;">' +
+      '<div style="padding:26px 28px 18px;background:#faf6f1;border-radius:14px 14px 0 0;' +
+      'border:1px solid #efe7dd;border-bottom:none;">' +
+        '<p style="margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;' +
+        'color:#b08968;">' + esc(FROM_NAME) + ' &middot; ' + esc(STUDIO) + '</p>' +
+        '<h1 style="margin:10px 0 0;font-size:23px;font-weight:500;color:#2b2b33;">' +
+          'Thank you, ' + esc(name) +
+        '</h1>' +
+      '</div>' +
+      '<div style="padding:22px 28px 28px;background:#ffffff;border:1px solid #efe7dd;' +
+      'border-top:none;border-radius:0 0 14px 14px;font-size:15px;">' +
+        '<p style="margin:0 0 14px;">Thank you for taking the time to share your honest ' +
+        'feedback. I am sorry your experience did not live up to what I aim for, and I ' +
+        'genuinely appreciate you telling me.</p>' +
+        '<p style="margin:0 0 14px;">Your input matters, and I would like to understand ' +
+        'what happened and put it right. I will personally reach out to you shortly - and ' +
+        'you are always welcome to reply directly to this email.</p>' +
+        '<p style="margin:0;color:#6b6b73;">Warmly,<br><strong style="color:#2b2b33;">' +
+        esc(FROM_NAME) + '</strong><br>' + esc(FROM_NAME) + ' &middot; ' + esc(STUDIO) + '</p>' +
+      '</div>' +
+    '</div>';
+
+  MailApp.sendEmail({
+    to: fb.email,
+    subject: subject,
+    name: FROM_NAME,
+    body: plain,
+    htmlBody: html
+  });
+}
+
+/* ---------- Email: internal alert for new feedback ---------- */
+function alertFeedback(fb) {
+  var to = ALERT_TO || Session.getEffectiveUser().getEmail();
+  if (!to) return;
+  if (!reserveDailySend()) return;
+
+  var who = titleCase(fb.name) || 'Someone';
+  var stars = fb.rating ? fb.rating + '-star' : 'new';
+  var low = (fb.rating > 0 && fb.rating <= 3);
+  var subject = 'New ' + stars + ' review feedback' + (low ? ' - needs attention' : '') + ' - ' + who;
+
+  var plain =
+    'New feedback from your review page:\n\n' +
+    bullet('Name', fb.name) +
+    bullet('Email', fb.email) +
+    bullet('Rating', fb.rating ? fb.rating + ' / 5' : '') +
+    bullet('Source', fb.source) +
+    '\nMessage:\n' + (fb.message || '-') + '\n' +
+    (low ? '\nA safe reply was sent to the client automatically.\n' : '');
+
+  var html =
+    '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;color:#222;line-height:1.55;">' +
+      '<h2 style="margin:0 0 4px;font-size:18px;">New review feedback' +
+      (low ? ' <span style="color:#c0392b;">(needs attention)</span>' : '') + '</h2>' +
+      '<p style="margin:0 0 14px;color:#666;font-size:13px;">Rating: <strong>' +
+      (fb.rating ? esc(fb.rating + ' / 5') : 'not given') + '</strong></p>' +
+      '<p style="margin:0 0 6px;font-weight:bold;">Message</p>' +
+      '<p style="margin:0;padding:12px 14px;background:#f6f6f8;border-radius:8px;white-space:pre-wrap;">' +
+        esc(fb.message || '-') +
+      '</p>' +
+      (low ? '<p style="margin:14px 0 0;color:#2e7d32;font-size:13px;">A safe reply was ' +
+        'sent to the client automatically.</p>' : '') +
+      (isValidEmail(fb.email)
+        ? '<p style="margin:16px 0 0;"><a href="mailto:' + esc(fb.email) +
+          '?subject=' + encodeURIComponent('About your feedback') +
+          '" style="display:inline-block;padding:10px 18px;background:#b08968;color:#fff;' +
+          'text-decoration:none;border-radius:8px;font-size:14px;">Reply to ' + esc(who) + '</a></p>'
+        : '') +
+    '</div>';
+
+  var options = { name: FROM_NAME + ' - Reviews', body: plain, htmlBody: html };
+  if (isValidEmail(fb.email)) options.replyTo = fb.email;
+
+  MailApp.sendEmail(to, subject, plain, options);
 }
 
 /* ---------- Email: warm welcome to the client ---------- */

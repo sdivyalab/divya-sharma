@@ -767,3 +767,104 @@ footer.foot { border-top: 1px solid var(--line); margin-top: 1rem; }
   .dsbot-launch { padding: 0.65rem; }
   .dsbot-panel { right: 0; bottom: 0; }
 }
+
+/* =========================================================
+   Review / feedback funnel (review.html)
+   Theme-aware: built from the variables above.
+   ========================================================= */
+.review-body {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(1100px 520px at 50% -10%, var(--wash1), transparent 60%),
+    var(--bg);
+  padding: clamp(18px, 5vw, 48px) 16px;
+}
+.review-wrap { width: 100%; max-width: 520px; }
+.review-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: clamp(26px, 6vw, 48px);
+  text-align: center;
+}
+.review-card .eyebrow { display: block; margin-bottom: 1.3rem; }
+.review-card h1 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.7rem, 6vw, 2.3rem);
+  line-height: 1.15;
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+}
+.review-card h1:focus { outline: none; }
+.review-card .sub { color: var(--muted); margin: 0 auto 1.6rem; max-width: 40ch; }
+
+.rv-step { animation: rvIn 0.3s ease both; }
+@keyframes rvIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-step { animation: none; } }
+
+/* Stars */
+.stars { display: inline-flex; gap: 0.3rem; margin: 0.4rem 0 0.7rem; }
+.star {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: clamp(2.1rem, 9vw, 2.8rem);
+  line-height: 1;
+  color: var(--line);
+  padding: 0.1rem 0.15rem;
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+.star:hover { transform: scale(1.12); }
+.star.on { color: #e8b64a; }
+.star:focus-visible { outline: 2px solid var(--lilac-deep); outline-offset: 3px; border-radius: 6px; }
+.stars-hint { display: block; font-size: 0.82rem; color: var(--muted); min-height: 1.2em; letter-spacing: 0.02em; }
+
+/* Buttons / links on the card */
+.review-card .btn { margin-top: 0.4rem; }
+.rv-alt { margin: 1.1rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.rv-alt a { color: var(--lilac-deep); text-decoration: underline; text-underline-offset: 2px; }
+.rv-back { color: var(--muted) !important; text-decoration: none !important; }
+
+/* Form */
+.review-card form { text-align: left; margin-top: 0.6rem; }
+.review-card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+@media (max-width: 440px) { .review-card .grid { grid-template-columns: 1fr; } }
+.review-card .field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.9rem; }
+.review-card .field.full { margin-bottom: 0.6rem; }
+.review-card label { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.review-card input,
+.review-card textarea {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+}
+.review-card textarea { min-height: 110px; resize: vertical; }
+.review-card input:focus,
+.review-card textarea:focus { outline: none; border-color: var(--lilac-deep); }
+.review-card .form-actions { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.review-card .form-note { font-size: 0.76rem; color: var(--muted); }
+.review-card .form-status { margin-top: 0.7rem; font-size: 0.88rem; }
+.review-card .form-status.err { color: var(--blush-deep); }
+.review-card .form-status.ok { color: var(--lilac-deep); }
+
+/* Done tick */
+.rv-tick {
+  width: 58px; height: 58px; margin: 0 auto 0.8rem;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--wash1);
+  color: var(--lilac-deep);
+  font-size: 1.7rem;
+}
+.rv-foot { text-align: center; margin: 1.3rem 0 0; font-size: 0.74rem; color: var(--muted); }
+
+/* Ensure the hidden attribute wins over component display rules (e.g. .btn). */
+[hidden] { display: none !important; }
