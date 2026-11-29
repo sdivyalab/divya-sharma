@@ -38,6 +38,11 @@ var LINKEDIN    = 'https://www.linkedin.com/in/divya-sharma-6850aa22b/';
 // Internal alert goes to the account that runs this script. To send it somewhere
 // else instead, put an address here, e.g. 'you@example.com'. Leave '' to use the owner.
 var ALERT_TO    = '';
+// The web app is public ("Anyone"), so cap how many emails it may send in a day.
+// This keeps a flood of bogus submissions from exhausting Gmail's ~100/day send
+// quota or abusing the endpoint as a spam relay. Each enquiry uses up to 2 sends
+// (client welcome + your alert), so 90 ≈ 45 enquiries/day.
+var MAX_EMAILS_PER_DAY = 90;
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
@@ -106,7 +111,9 @@ function doGet() {
 
 /* ---------- Email: warm welcome to the client ---------- */
 function sendWelcomeEmail(row) {
-  if (!isValidEmail(row.email)) return;  // No valid address → nothing to send.
+  if (!isValidEmail(row.email)) return;     // No valid address → nothing to send.
+  if (welcomeThrottled(row.email)) return;  // Already welcomed this address very recently.
+  if (!reserveDailySend()) return;          // Daily send cap reached.
 
   var first = (row.name.split(/\s+/)[0] || 'there');
   var subject = 'Thanks for reaching out, ' + first + ' — I’ve got your enquiry';
@@ -165,6 +172,7 @@ function sendWelcomeEmail(row) {
 function sendInternalAlert(row) {
   var to = ALERT_TO || Session.getEffectiveUser().getEmail();
   if (!to) return;
+  if (!reserveDailySend()) return;  // Respect the daily send cap.
 
   var who = row.name || 'Someone';
   var subject = 'New website enquiry — ' + who + (row.service ? ' · ' + row.service : '');
@@ -226,6 +234,36 @@ function bullet(label, value) {
 
 function isValidEmail(s) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || ''));
+}
+
+// Reserve one send against today's cap. Returns false once the cap is hit, so
+// callers skip sending. Runs inside doPost's script lock, so the read-then-write
+// is race-free. Any storage hiccup fails open — a real enquiry is never blocked.
+function reserveDailySend() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'mailCount:' + Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'UTC', 'yyyy-MM-dd');
+    var n = parseInt(props.getProperty(key) || '0', 10) || 0;
+    if (n >= MAX_EMAILS_PER_DAY) return false;
+    props.setProperty(key, String(n + 1));
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+// True if this address was already sent a welcome in the last few minutes —
+// stops the public endpoint being used to repeatedly email one victim.
+function welcomeThrottled(email) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = 'welcomed:' + String(email).toLowerCase();
+    if (cache.get(key)) return true;
+    cache.put(key, '1', 600);  // remember for 10 minutes
+    return false;
+  } catch (e) {
+    return false;
+  }
 }
 
 function esc(s) {

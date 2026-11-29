@@ -92,7 +92,7 @@
     {
       id: "about",
       label: "Who is Divya?",
-      keywords: ["who is divya", "about", "experience", "background", "qualified", "credentials", "trust", "expert", "you", "yourself"],
+      keywords: ["who is divya", "about", "experience", "background", "qualified", "credentials", "trust", "expert", "yourself"],
       answer:
         "Divya Sharma is an AI Engineer at LAB, founder of Inner Vision Studio and an AI course instructor at SkillPay (incubated at SIIC, IIT-Kanpur). She's trained <strong>5,000+</strong> people across 22+ AI tools and has 500+ hours building and shipping real AI systems — engineering meets teaching."
     },
@@ -169,7 +169,11 @@
       var s = scoreFaq(FAQS[i], text);
       if (s > bestScore) { bestScore = s; best = FAQS[i]; }
     }
-    return (best && bestScore >= 2) ? best.answer : FALLBACK;
+    // Terse queries ("cost", "fees", "rate") are often a single short keyword
+    // that only scores 1, so accept a single hit for short inputs; keep longer
+    // sentences strict to avoid matching on an incidental keyword.
+    var threshold = (words.length <= 3) ? 1 : 2;
+    return (best && bestScore >= threshold) ? best.answer : FALLBACK;
   }
 
   function containsAny(text, list) {
