@@ -1,5 +1,5 @@
 /**
- * Divya Sharma — Website enquiry endpoint
+ * Divya Sharma - Website enquiry endpoint
  * 1. Saves every enquiry-form submission into your Google Sheet.
  * 2. Sends the client an instant warm welcome / acknowledgement email.
  * 3. Sends YOU an instant alert with the enquiry details.
@@ -7,10 +7,10 @@
  * SETUP (one time, ~3 minutes):
  *  1. Open your Sheet:
  *     https://docs.google.com/spreadsheets/d/1I9hr5Og0-AdXYp-KqYDfhVzbcwtgOYRxc0IjoXVLPuY/edit
- *  2. Menu: Extensions → Apps Script.
+ *  2. Menu: Extensions -> Apps Script.
  *  3. Delete whatever code is there, paste THIS whole file, and Save (disk icon).
- *  4. Click Deploy → New deployment.
- *       - Gear icon → "Web app"
+ *  4. Click Deploy -> New deployment.
+ *       - Gear icon -> "Web app"
  *       - Description: Enquiry endpoint
  *       - Execute as: Me
  *       - Who has access: Anyone
@@ -19,21 +19,25 @@
  *  6. Paste that URL into config.js in your website (the ENDPOINT value).
  *
  *  NOTE: This version also SENDS EMAILS, so the first time you Save/Deploy,
- *  Google will ask for an extra "send email as you" permission — allow it.
+ *  Google will ask for an extra "send email as you" permission - allow it.
  *  If you already deployed the old (sheet-only) version, you must RE-DEPLOY:
- *  Deploy → Manage deployments → edit (pencil) → Version: "New version" → Deploy,
+ *  Deploy -> Manage deployments -> edit (pencil) -> Version: "New version" -> Deploy,
  *  and approve the new email permission. The Web app URL stays the same.
  *
- * To test: visit the Web app URL in a browser — it should say the endpoint is live.
+ *  All email text is kept ASCII-only on purpose, so it can never garble into
+ *  mojibake on any mail client. Keep it that way when editing.
+ *
+ * To test: visit the Web app URL in a browser - it should say the endpoint is live.
  */
 
 var SHEET_ID = '1I9hr5Og0-AdXYp-KqYDfhVzbcwtgOYRxc0IjoXVLPuY';
 var HEADERS = ['Timestamp', 'Name', 'Email', 'Service', 'Estimate', 'Budget', 'Message', 'Source'];
 
-// ---- Email settings (edit these if you like) ----
-var FROM_NAME   = 'Divya Sharma';                 // Shows as the sender's name.
-var BRAND       = 'Divya Sharma · Inner Vision Studio';
-var REPLY_HOURS = '1–2 business days';
+// ---- Email settings (edit these if you like; keep them ASCII-only) ----
+var FROM_NAME   = 'Divya Sharma';                       // Shows as the sender's name.
+var STUDIO      = 'Inner Vision Studio';                // Sub-brand line.
+var BRAND       = 'Divya Sharma - Inner Vision Studio'; // Plain-text brand line.
+var REPLY_HOURS = '1-2 business days';
 var LINKEDIN    = 'https://www.linkedin.com/in/divya-sharma-6850aa22b/';
 // Internal alert goes to the account that runs this script. To send it somewhere
 // else instead, put an address here, e.g. 'you@example.com'. Leave '' to use the owner.
@@ -41,7 +45,7 @@ var ALERT_TO    = '';
 // The web app is public ("Anyone"), so cap how many emails it may send in a day.
 // This keeps a flood of bogus submissions from exhausting Gmail's ~100/day send
 // quota or abusing the endpoint as a spam relay. Each enquiry uses up to 2 sends
-// (client welcome + your alert), so 90 ≈ 45 enquiries/day.
+// (client welcome + your alert), so 90 ~= 45 enquiries/day.
 var MAX_EMAILS_PER_DAY = 90;
 
 function doPost(e) {
@@ -111,23 +115,23 @@ function doGet() {
 
 /* ---------- Email: warm welcome to the client ---------- */
 function sendWelcomeEmail(row) {
-  if (!isValidEmail(row.email)) return;     // No valid address → nothing to send.
+  if (!isValidEmail(row.email)) return;     // No valid address -> nothing to send.
   if (welcomeThrottled(row.email)) return;  // Already welcomed this address very recently.
   if (!reserveDailySend()) return;          // Daily send cap reached.
 
-  var first = (row.name.split(/\s+/)[0] || 'there');
-  var subject = 'Thanks for reaching out, ' + first + ' — I’ve got your enquiry';
+  var name = titleCase(row.name) || 'there';
+  var subject = 'Thanks for reaching out, ' + name + ' - I have your enquiry';
 
   var plain =
-    'Hi ' + first + ',\n\n' +
-    'Thank you for reaching out through my website — your enquiry has landed with me, ' +
+    'Hi ' + name + ',\n\n' +
+    'Thank you for reaching out through my website - your enquiry has landed with me, ' +
     'and I read every one personally.\n\n' +
-    'Here’s a quick summary of what you sent:\n' +
+    'Here is a quick summary of what you sent:\n' +
     bullet('Service', row.service) +
     bullet('Estimate', row.estimate) +
     bullet('Budget', row.budget) +
-    '\nWhat you shared:\n"' + (row.message || '—') + '"\n\n' +
-    'I’ll get back to you with next steps within ' + REPLY_HOURS + '. In the meantime, ' +
+    '\nWhat you shared:\n"' + (row.message || '-') + '"\n\n' +
+    'I will get back to you with next steps within ' + REPLY_HOURS + '. In the meantime, ' +
     'feel free to connect with me on LinkedIn: ' + LINKEDIN + '\n\n' +
     'Warmly,\n' + FROM_NAME + '\n' + BRAND;
 
@@ -137,26 +141,26 @@ function sendWelcomeEmail(row) {
       '<div style="padding:28px 28px 20px;background:#faf6f1;border-radius:14px 14px 0 0;' +
       'border:1px solid #efe7dd;border-bottom:none;">' +
         '<p style="margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;' +
-        'color:#b08968;">' + esc(BRAND) + '</p>' +
+        'color:#b08968;">' + esc(FROM_NAME) + ' &middot; ' + esc(STUDIO) + '</p>' +
         '<h1 style="margin:10px 0 0;font-size:24px;font-weight:500;color:#2b2b33;">' +
-          'Thank you, ' + esc(first) + ' 🌿' +
+          'Thank you, ' + esc(name) +
         '</h1>' +
       '</div>' +
       '<div style="padding:24px 28px 30px;background:#ffffff;border:1px solid #efe7dd;' +
       'border-top:none;border-radius:0 0 14px 14px;font-size:15px;">' +
-        '<p style="margin:0 0 14px;">Your enquiry has landed with me — and I read every ' +
-        'one personally. Here’s what you sent:</p>' +
+        '<p style="margin:0 0 14px;">Your enquiry has landed with me, and I read every ' +
+        'one personally. Here is what you sent:</p>' +
         summaryTable(row) +
-        '<p style="margin:18px 0 14px;">I’ll get back to you with next steps within ' +
+        '<p style="margin:18px 0 14px;">I will get back to you with next steps within ' +
         '<strong>' + esc(REPLY_HOURS) + '</strong>.</p>' +
-        '<p style="margin:0 0 22px;">In the meantime, you’re welcome to ' +
+        '<p style="margin:0 0 22px;">In the meantime, you are welcome to ' +
         '<a href="' + esc(LINKEDIN) + '" style="color:#b08968;">connect on LinkedIn</a>.</p>' +
         '<p style="margin:0;color:#6b6b73;">Warmly,<br><strong style="color:#2b2b33;">' +
-        esc(FROM_NAME) + '</strong><br>' + esc(BRAND) + '</p>' +
+        esc(FROM_NAME) + '</strong><br>' + esc(FROM_NAME) + ' &middot; ' + esc(STUDIO) + '</p>' +
       '</div>' +
       '<p style="margin:16px 0 0;font-family:Arial,sans-serif;font-size:11px;color:#a7a7ad;' +
-      'text-align:center;">You received this because you submitted an enquiry on ' +
-      esc(FROM_NAME) + '’s website. No further emails unless we’re in touch.</p>' +
+      'text-align:center;">You received this because you submitted an enquiry on the ' +
+      esc(FROM_NAME) + ' website. No further emails unless we are in touch.</p>' +
     '</div>';
 
   MailApp.sendEmail({
@@ -174,8 +178,8 @@ function sendInternalAlert(row) {
   if (!to) return;
   if (!reserveDailySend()) return;  // Respect the daily send cap.
 
-  var who = row.name || 'Someone';
-  var subject = 'New website enquiry — ' + who + (row.service ? ' · ' + row.service : '');
+  var who = titleCase(row.name) || 'Someone';
+  var subject = 'New website enquiry - ' + who + (row.service ? ' - ' + row.service : '');
 
   var plain =
     'New enquiry from your website:\n\n' +
@@ -185,7 +189,7 @@ function sendInternalAlert(row) {
     bullet('Estimate', row.estimate) +
     bullet('Budget', row.budget) +
     bullet('Source', row.source) +
-    '\nMessage:\n' + (row.message || '—') + '\n';
+    '\nMessage:\n' + (row.message || '-') + '\n';
 
   var html =
     '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;color:#222;line-height:1.55;">' +
@@ -194,7 +198,7 @@ function sendInternalAlert(row) {
       summaryTable(row, true) +
       '<p style="margin:16px 0 6px;font-weight:bold;">Message</p>' +
       '<p style="margin:0;padding:12px 14px;background:#f6f6f8;border-radius:8px;white-space:pre-wrap;">' +
-        esc(row.message || '—') +
+        esc(row.message || '-') +
       '</p>' +
       (isValidEmail(row.email)
         ? '<p style="margin:18px 0 0;"><a href="mailto:' + esc(row.email) +
@@ -204,17 +208,24 @@ function sendInternalAlert(row) {
         : '') +
     '</div>';
 
-  var options = { name: FROM_NAME + ' · Website', body: plain, htmlBody: html };
+  var options = { name: FROM_NAME + ' - Website', body: plain, htmlBody: html };
   if (isValidEmail(row.email)) options.replyTo = row.email;  // Reply goes straight to the client.
 
   MailApp.sendEmail(to, subject, plain, options);
 }
 
 /* ---------- Helpers ---------- */
+// Normalise a submitted name to Title Case: "DIVYA SHARMA" / "divya sharma" -> "Divya Sharma".
+function titleCase(s) {
+  s = String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  return s.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+}
+
 function summaryTable(row, includeEmail) {
   var rows = [];
   if (includeEmail) rows.push(trow('Email', row.email));
-  rows.push(trow('Service', row.service || '—'));
+  rows.push(trow('Service', row.service || '-'));
   if (row.estimate) rows.push(trow('Estimate', row.estimate));
   rows.push(trow('Budget', row.budget || 'Not specified'));
   return '<table style="width:100%;border-collapse:collapse;font-size:14px;">' + rows.join('') + '</table>';
@@ -229,7 +240,7 @@ function trow(label, value) {
 }
 
 function bullet(label, value) {
-  return value ? '  • ' + label + ': ' + value + '\n' : '';
+  return value ? '  - ' + label + ': ' + value + '\n' : '';
 }
 
 function isValidEmail(s) {
@@ -238,7 +249,7 @@ function isValidEmail(s) {
 
 // Reserve one send against today's cap. Returns false once the cap is hit, so
 // callers skip sending. Runs inside doPost's script lock, so the read-then-write
-// is race-free. Any storage hiccup fails open — a real enquiry is never blocked.
+// is race-free. Any storage hiccup fails open - a real enquiry is never blocked.
 function reserveDailySend() {
   try {
     var props = PropertiesService.getScriptProperties();
@@ -252,7 +263,7 @@ function reserveDailySend() {
   }
 }
 
-// True if this address was already sent a welcome in the last few minutes —
+// True if this address was already sent a welcome in the last few minutes -
 // stops the public endpoint being used to repeatedly email one victim.
 function welcomeThrottled(email) {
   try {
